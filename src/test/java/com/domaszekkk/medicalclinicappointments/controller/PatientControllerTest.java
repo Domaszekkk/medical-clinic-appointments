@@ -7,8 +7,8 @@ import com.domaszekkk.medicalclinicappointments.service.DoctorService;
 import com.domaszekkk.medicalclinicappointments.service.VisitService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -56,7 +56,7 @@ class PatientControllerTest {
     void getPatientVisits_DataCorrect_ReturnsVisits() throws Exception {
         // given
         PagedResult<VisitInfo> page = new PagedResult<>(List.of(buildVisitInfo()), 0, 20, 1, 1);
-        when(visitService.getPatientVisits(20L, 0, 20)).thenReturn(page);
+        when(visitService.getVisits(20L, null, null, null, null, null, null, 0, 20)).thenReturn(page);
 
         // when + then
         mockMvc.perform(get("/patients/{patientId}/visits", 20L))
@@ -96,7 +96,7 @@ class PatientControllerTest {
     void getDoctorAvailableVisits_DataCorrect_ReturnsVisits() throws Exception {
         // given
         PagedResult<VisitInfo> page = new PagedResult<>(List.of(buildVisitInfo()), 0, 20, 1, 1);
-        when(visitService.getDoctorAvailableVisits(10L, 0, 20)).thenReturn(page);
+        when(visitService.getVisits(null, 10L, null, null, null, true, null, 0, 20)).thenReturn(page);
 
         // when + then
         mockMvc.perform(get("/patients/doctors/{doctorId}/visits/available", 10L))
@@ -106,19 +106,20 @@ class PatientControllerTest {
     }
 
     @Test
-    void getAvailableVisitsInRange_DataCorrect_ReturnsVisits() throws Exception {
+    void getVisits_FilterByAvailable_ReturnsVisits() throws Exception {
         // given
         PagedResult<VisitInfo> page = new PagedResult<>(List.of(buildVisitInfo()), 0, 20, 1, 1);
-        when(visitService.getAvailableVisitsInRange(
+        when(visitService.getVisits(null, null,
                 LocalDateTime.of(2026, 9, 1, 0, 0),
                 LocalDateTime.of(2026, 9, 2, 0, 0),
-                "cardiology", 0, 20)).thenReturn(page);
+                "cardiology", true, null, 0, 20)).thenReturn(page);
 
         // when + then
-        mockMvc.perform(get("/patients/visits/available")
+        mockMvc.perform(get("/patients/visits")
                         .param("from", "2026-09-01T00:00:00")
                         .param("to", "2026-09-02T00:00:00")
-                        .param("specialization", "cardiology"))
+                        .param("specialization", "cardiology")
+                        .param("available", "true"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.length()").value(1))
                 .andExpect(jsonPath("$.content[0].id").value(1));
@@ -142,13 +143,13 @@ class PatientControllerTest {
     }
 
     @Test
-    void getVisitsInRange_DataCorrect_ReturnsVisits() throws Exception {
+    void getVisits_FilterByDateRangeAndSpecialization_ReturnsVisits() throws Exception {
         // given
         PagedResult<VisitInfo> page = new PagedResult<>(List.of(buildVisitInfo()), 0, 20, 1, 1);
-        when(visitService.getVisitsInRange(
+        when(visitService.getVisits(null, null,
                 LocalDateTime.of(2026, 9, 1, 0, 0),
                 LocalDateTime.of(2026, 9, 2, 0, 0),
-                "cardiology", 0, 20)).thenReturn(page);
+                "cardiology", null, null, 0, 20)).thenReturn(page);
 
         // when + then
         mockMvc.perform(get("/patients/visits")

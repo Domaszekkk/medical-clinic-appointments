@@ -44,7 +44,8 @@ class DoctorControllerTest {
     void getDoctorVisits_DataCorrect_ReturnsVisits() throws Exception {
         // given
         PagedResult<VisitInfo> page = new PagedResult<>(List.of(buildVisitInfo()), 0, 20, 1, 1);
-        when(visitService.getDoctorVisits(10L, VisitScope.UPCOMING, 0, 20)).thenReturn(page);
+        when(visitService.getVisits(null, 10L, null, null, null, null, VisitScope.UPCOMING, 0, 20))
+                .thenReturn(page);
 
         // when + then
         mockMvc.perform(get("/doctors/{doctorId}/visits", 10L)
@@ -67,14 +68,15 @@ class DoctorControllerTest {
     void getDoctorVisits_NoScopeParam_DefaultsToAll() throws Exception {
         // given
         PagedResult<VisitInfo> page = new PagedResult<>(List.of(), 0, 20, 0, 0);
-        when(visitService.getDoctorVisits(10L, VisitScope.ALL, 0, 20)).thenReturn(page);
+        when(visitService.getVisits(null, 10L, null, null, null, null, VisitScope.ALL, 0, 20))
+                .thenReturn(page);
 
         // when + then
         mockMvc.perform(get("/doctors/{doctorId}/visits", 10L))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.length()").value(0));
 
-        verify(visitService).getDoctorVisits(10L, VisitScope.ALL, 0, 20);
+        verify(visitService).getVisits(null, 10L, null, null, null, null, VisitScope.ALL, 0, 20);
     }
 
     @Test
@@ -83,6 +85,6 @@ class DoctorControllerTest {
         mockMvc.perform(delete("/doctors/{doctorId}/visits/{visitId}", 10L, 1L))
                 .andExpect(status().isNoContent());
 
-        verify(visitService).cancelVisit(10L, 1L);
+        verify(visitService).cancelVisit(1L, 10L);
     }
 }

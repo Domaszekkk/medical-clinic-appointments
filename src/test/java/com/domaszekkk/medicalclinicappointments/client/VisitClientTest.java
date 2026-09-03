@@ -60,13 +60,13 @@ class VisitClientTest {
     }
 
     @Test
-    void getPatientVisits_DataCorrect_ReturnsPageResponse() throws Exception {
+    void getVisits_FilterByPatientId_ReturnsPageResponse() throws Exception {
         // given
-        stubFor(get(urlPathEqualTo("/patients/20/visits"))
+        stubFor(get(urlPathEqualTo("/visits"))
                 .willReturn(okJson(jsonMapper.writeValueAsString(buildPageResponse()))));
 
         // when
-        PageResponse<VisitDto> result = visitClient.getPatientVisits(20L, 0, 20);
+        PageResponse<VisitDto> result = visitClient.getVisits(20L, null, null, null, null, null, null, 0, 20);
 
         // then
         assertPageMetadataMatches(result);
@@ -74,42 +74,98 @@ class VisitClientTest {
     }
 
     @Test
-    void getPatientVisits_ServiceUnavailableThenSuccess_RetriesAndReturnsResponse() throws Exception {
+    void getVisits_FilterByDoctorIdAndAvailable_ReturnsPageResponse() throws Exception {
+        // given
+        stubFor(get(urlPathEqualTo("/visits"))
+                .willReturn(okJson(jsonMapper.writeValueAsString(buildPageResponse()))));
+
+        // when
+        PageResponse<VisitDto> result = visitClient.getVisits(null, 10L, null, null, null, true, null, 0, 20);
+
+        // then
+        assertPageMetadataMatches(result);
+        assertVisitDtoFieldsMatch(result.getContent().get(0));
+    }
+
+    @Test
+    void getVisits_FilterByDateRangeAndSpecialization_ReturnsPageResponse() throws Exception {
+        // given
+        stubFor(get(urlPathEqualTo("/visits"))
+                .willReturn(okJson(jsonMapper.writeValueAsString(buildPageResponse()))));
+
+        // when
+        PageResponse<VisitDto> result = visitClient.getVisits(null, null,
+                LocalDateTime.of(2026, 9, 1, 0, 0),
+                LocalDateTime.of(2026, 9, 2, 0, 0),
+                "cardiology", null, null, 0, 20);
+
+        // then
+        assertPageMetadataMatches(result);
+        assertVisitDtoFieldsMatch(result.getContent().get(0));
+    }
+
+    @Test
+    void getVisits_FilterByDoctorIdAndScope_ReturnsPageResponse() throws Exception {
+        // given
+        stubFor(get(urlPathEqualTo("/visits"))
+                .willReturn(okJson(jsonMapper.writeValueAsString(buildPageResponse()))));
+
+        // when
+        PageResponse<VisitDto> result = visitClient.getVisits(null, 10L, null, null, null, null, VisitScope.UPCOMING, 0, 20);
+
+        // then
+        assertPageMetadataMatches(result);
+        assertVisitDtoFieldsMatch(result.getContent().get(0));
+    }
+
+    @Test
+    void getVisits_ServiceUnavailableThenSuccess_RetriesAndReturnsResponse() throws Exception {
         // given
         String jsonResponseBody = jsonMapper.writeValueAsString(buildPageResponse());
 
-        stubFor(get(urlPathEqualTo("/patients/20/visits"))
-                .inScenario("patient-visits-retry-scenario")
+        stubFor(get(urlPathEqualTo("/visits"))
+                .inScenario("visits-retry-scenario")
                 .whenScenarioStateIs(STARTED)
                 .willReturn(aResponse().withStatus(503))
                 .willSetStateTo("SECOND_ATTEMPT"));
 
-        stubFor(get(urlPathEqualTo("/patients/20/visits"))
-                .inScenario("patient-visits-retry-scenario")
+        stubFor(get(urlPathEqualTo("/visits"))
+                .inScenario("visits-retry-scenario")
                 .whenScenarioStateIs("SECOND_ATTEMPT")
                 .willReturn(okJson(jsonResponseBody)));
 
         // when
-        PageResponse<VisitDto> result = visitClient.getPatientVisits(20L, 0, 20);
+        PageResponse<VisitDto> result = visitClient.getVisits(20L, null, null, null, null, null, null, 0, 20);
 
         // then
         assertPageMetadataMatches(result);
     }
 
     @Test
-    void getPatientVisits_ServiceUnavailablePersists_FallbackReturnsEmptyPage() {
+    void getVisits_ServiceUnavailablePersists_FallbackReturnsEmptyPage() {
         // given
-        stubFor(get(urlPathEqualTo("/patients/20/visits"))
+        stubFor(get(urlPathEqualTo("/visits"))
                 .willReturn(aResponse().withStatus(503)));
 
         // when
-        PageResponse<VisitDto> result = visitClient.getPatientVisits(20L, 0, 20);
+        PageResponse<VisitDto> result = visitClient.getVisits(20L, null, null, null, null, null, null, 0, 20);
 
         // then
         assertAll(
                 () -> assertTrue(result.getContent().isEmpty()),
                 () -> assertEquals(0, result.getTotalElements())
         );
+    }
+
+    @Test
+    void getVisits_NotFound_ThrowsFeignNotFoundException() {
+        // given
+        stubFor(get(urlPathEqualTo("/visits"))
+                .willReturn(aResponse().withStatus(404)));
+
+        // when + then
+        assertThrows(FeignException.NotFound.class,
+                () -> visitClient.getVisits(20L, null, null, null, null, null, null, 0, 20));
     }
 
     @Test
@@ -157,129 +213,32 @@ class VisitClientTest {
     }
 
     @Test
-    void getDoctorAvailableVisits_DataCorrect_ReturnsPageResponse() throws Exception {
-        // given
-        stubFor(get(urlPathEqualTo("/doctors/10/visits/available"))
-                .willReturn(okJson(jsonMapper.writeValueAsString(buildPageResponse()))));
-
-        // when
-        PageResponse<VisitDto> result = visitClient.getDoctorAvailableVisits(10L, 0, 20);
-
-        // then
-        assertPageMetadataMatches(result);
-        assertVisitDtoFieldsMatch(result.getContent().get(0));
-    }
-
-    @Test
-    void getDoctorAvailableVisits_NotFound_ThrowsFeignNotFoundException() {
-        // given
-        stubFor(get(urlPathEqualTo("/doctors/10/visits/available"))
-                .willReturn(aResponse().withStatus(404)));
-
-        // when + then
-        assertThrows(FeignException.NotFound.class, () -> visitClient.getDoctorAvailableVisits(10L, 0, 20));
-    }
-
-    @Test
-    void getAvailableVisits_DataCorrect_ReturnsPageResponse() throws Exception {
-        // given
-        stubFor(get(urlPathEqualTo("/visits/available"))
-                .willReturn(okJson(jsonMapper.writeValueAsString(buildPageResponse()))));
-
-        // when
-        PageResponse<VisitDto> result = visitClient.getAvailableVisits(0, 20);
-
-        // then
-        assertPageMetadataMatches(result);
-        assertVisitDtoFieldsMatch(result.getContent().get(0));
-    }
-
-    @Test
-    void getAvailableVisitsInRange_DataCorrect_ReturnsPageResponse() throws Exception {
-        // given
-        stubFor(get(urlPathEqualTo("/visits/available/search"))
-                .willReturn(okJson(jsonMapper.writeValueAsString(buildPageResponse()))));
-
-        // when
-        PageResponse<VisitDto> result = visitClient.getAvailableVisitsInRange(
-                LocalDateTime.of(2026, 9, 1, 0, 0),
-                LocalDateTime.of(2026, 9, 2, 0, 0),
-                "cardiology", 0, 20);
-
-        // then
-        assertPageMetadataMatches(result);
-        assertVisitDtoFieldsMatch(result.getContent().get(0));
-    }
-
-    @Test
-    void getDoctorVisits_DataCorrect_ReturnsPageResponse() throws Exception {
-        // given
-        stubFor(get(urlPathEqualTo("/doctors/10/visits"))
-                .willReturn(okJson(jsonMapper.writeValueAsString(buildPageResponse()))));
-
-        // when
-        PageResponse<VisitDto> result = visitClient.getDoctorVisits(10L, VisitScope.UPCOMING, 0, 20);
-
-        // then
-        assertPageMetadataMatches(result);
-        assertVisitDtoFieldsMatch(result.getContent().get(0));
-    }
-
-    @Test
-    void getDoctorVisits_NotFound_ThrowsFeignNotFoundException() {
-        // given
-        stubFor(get(urlPathEqualTo("/doctors/10/visits"))
-                .willReturn(aResponse().withStatus(404)));
-
-        // when + then
-        assertThrows(FeignException.NotFound.class,
-                () -> visitClient.getDoctorVisits(10L, VisitScope.UPCOMING, 0, 20));
-    }
-
-    @Test
     void cancelVisit_DataCorrect_CompletesSuccessfully() {
         // given
-        stubFor(delete(urlPathEqualTo("/doctors/10/visits/1"))
+        stubFor(delete(urlPathEqualTo("/visits/1"))
                 .willReturn(aResponse().withStatus(204)));
 
         // when + then
-        assertDoesNotThrow(() -> visitClient.cancelVisit(10L, 1L));
+        assertDoesNotThrow(() -> visitClient.cancelVisit(1L, 10L));
     }
 
     @Test
     void cancelVisit_NotFound_ThrowsFeignNotFoundException() {
         // given
-        stubFor(delete(urlPathEqualTo("/doctors/10/visits/1"))
+        stubFor(delete(urlPathEqualTo("/visits/1"))
                 .willReturn(aResponse().withStatus(404)));
 
         // when + then
-        assertThrows(FeignException.NotFound.class, () -> visitClient.cancelVisit(10L, 1L));
+        assertThrows(FeignException.NotFound.class, () -> visitClient.cancelVisit(1L, 10L));
     }
 
     @Test
     void cancelVisit_ServiceUnavailablePersists_FallbackThrowsExternalServiceUnavailableException() {
         // given
-        stubFor(delete(urlPathEqualTo("/doctors/10/visits/1"))
+        stubFor(delete(urlPathEqualTo("/visits/1"))
                 .willReturn(aResponse().withStatus(503)));
 
         // when + then
-        assertThrows(ExternalServiceUnavailableException.class, () -> visitClient.cancelVisit(10L, 1L));
-    }
-
-    @Test
-    void getVisitsInRange_DataCorrect_ReturnsPageResponse() throws Exception {
-        // given
-        stubFor(get(urlPathEqualTo("/visits"))
-                .willReturn(okJson(jsonMapper.writeValueAsString(buildPageResponse()))));
-
-        // when
-        PageResponse<VisitDto> result = visitClient.getVisitsInRange(
-                LocalDateTime.of(2026, 9, 1, 0, 0),
-                LocalDateTime.of(2026, 9, 2, 0, 0),
-                "cardiology", 0, 20);
-
-        // then
-        assertPageMetadataMatches(result);
-        assertVisitDtoFieldsMatch(result.getContent().get(0));
+        assertThrows(ExternalServiceUnavailableException.class, () -> visitClient.cancelVisit(1L, 10L));
     }
 }

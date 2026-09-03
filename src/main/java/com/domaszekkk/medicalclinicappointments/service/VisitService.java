@@ -5,6 +5,7 @@ import com.domaszekkk.medicalclinicappointments.dto.external.VisitScope;
 import com.domaszekkk.medicalclinicappointments.dto.internal.PagedResult;
 import com.domaszekkk.medicalclinicappointments.dto.internal.VisitInfo;
 import com.domaszekkk.medicalclinicappointments.exception.DoctorNotFoundException;
+import com.domaszekkk.medicalclinicappointments.exception.PatientNotFoundException;
 import com.domaszekkk.medicalclinicappointments.exception.VisitConflictException;
 import com.domaszekkk.medicalclinicappointments.exception.VisitNotFoundException;
 import com.domaszekkk.medicalclinicappointments.mapper.VisitMapper;
@@ -20,8 +21,20 @@ public class VisitService {
     private final VisitClient visitClient;
     private final VisitMapper visitMapper;
 
-    public PagedResult<VisitInfo> getPatientVisits(Long patientId, int page, int size) {
-        return visitMapper.toPagedResult(visitClient.getPatientVisits(patientId, page, size));
+    public PagedResult<VisitInfo> getVisits(Long patientId, Long doctorId, LocalDateTime from, LocalDateTime to,
+                                            String specialization, Boolean available, VisitScope scope, int page, int size) {
+        try {
+            return visitMapper.toPagedResult(
+                    visitClient.getVisits(patientId, doctorId, from, to, specialization, available, scope, page, size));
+        } catch (FeignException.NotFound e) {
+            if (patientId != null) {
+                throw new PatientNotFoundException(patientId);
+            }
+            if (doctorId != null) {
+                throw new DoctorNotFoundException(doctorId);
+            }
+            throw e;
+        }
     }
 
     public VisitInfo registerPatientForVisit(Long visitId, Long patientId) {
@@ -34,41 +47,11 @@ public class VisitService {
         }
     }
 
-    public PagedResult<VisitInfo> getDoctorAvailableVisits(Long doctorId, int page, int size) {
+    public void cancelVisit(Long visitId, Long doctorId) {
         try {
-            return visitMapper.toPagedResult(visitClient.getDoctorAvailableVisits(doctorId, page, size));
-        } catch (FeignException.NotFound e) {
-            throw new DoctorNotFoundException(doctorId);
-        }
-    }
-
-    public PagedResult<VisitInfo> getAvailableVisits(int page, int size) {
-        return visitMapper.toPagedResult(visitClient.getAvailableVisits(page, size));
-    }
-
-    public PagedResult<VisitInfo> getAvailableVisitsInRange(LocalDateTime from, LocalDateTime to,
-                                                            String specialization, int page, int size) {
-        return visitMapper.toPagedResult(visitClient.getAvailableVisitsInRange(from, to, specialization, page, size));
-    }
-
-    public PagedResult<VisitInfo> getDoctorVisits(Long doctorId, VisitScope scope, int page, int size) {
-        try {
-            return visitMapper.toPagedResult(visitClient.getDoctorVisits(doctorId, scope, page, size));
-        } catch (FeignException.NotFound e) {
-            throw new DoctorNotFoundException(doctorId);
-        }
-    }
-
-    public void cancelVisit(Long doctorId, Long visitId) {
-        try {
-            visitClient.cancelVisit(doctorId, visitId);
+            visitClient.cancelVisit(visitId, doctorId);
         } catch (FeignException.NotFound e) {
             throw new VisitNotFoundException(visitId);
         }
-    }
-
-    public PagedResult<VisitInfo> getVisitsInRange(LocalDateTime from, LocalDateTime to,
-                                                   String specialization, int page, int size) {
-        return visitMapper.toPagedResult(visitClient.getVisitsInRange(from, to, specialization, page, size));
     }
 }

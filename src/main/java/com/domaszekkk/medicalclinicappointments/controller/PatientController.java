@@ -29,7 +29,7 @@ public class PatientController {
             @Parameter(description = "Id of the patient") @PathVariable Long patientId,
             @Parameter(description = "Page number (0-based)") @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Page size") @RequestParam(defaultValue = "20") int size) {
-        return visitService.getPatientVisits(patientId, page, size);
+        return visitService.getVisits(patientId, null, null, null, null, null, null, page, size);
     }
 
     @Operation(summary = "Register patient for visit", description = "Assigns the patient to an existing available visit slot")
@@ -56,22 +56,23 @@ public class PatientController {
             @Parameter(description = "Id of the doctor") @PathVariable Long doctorId,
             @Parameter(description = "Page number (0-based)") @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Page size") @RequestParam(defaultValue = "20") int size) {
-        return visitService.getDoctorAvailableVisits(doctorId, page, size);
+        return visitService.getVisits(null, doctorId, null, null, null, true, null, page, size);
     }
 
-    @Operation(summary = "Get available visits in a time range",
-            description = "Returns a paginated list of available visit slots within a given time range, optionally filtered by doctor specialization")
-    @GetMapping("/patients/visits/available")
-    public PagedResult<VisitInfo> getAvailableVisitsInRange(
+    @Operation(summary = "Get visits",
+            description = "Returns a paginated, filterable list of visits. All filters are optional: " +
+                    "a time range, doctor specialization, and availability (only visits without a patient assigned).")
+    @GetMapping("/patients/visits")
+    public PagedResult<VisitInfo> getVisits(
             @Parameter(description = "Start of the time range (inclusive)")
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime from,
             @Parameter(description = "End of the time range (exclusive)")
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime to,
-            @Parameter(description = "Doctor specialization to filter by")
-            @RequestParam(required = false) String specialization,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime to,
+            @Parameter(description = "Doctor specialization to filter by") @RequestParam(required = false) String specialization,
+            @Parameter(description = "If true, return only visits without a patient assigned") @RequestParam(required = false) Boolean available,
             @Parameter(description = "Page number (0-based)") @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Page size") @RequestParam(defaultValue = "20") int size) {
-        return visitService.getAvailableVisitsInRange(from, to, specialization, page, size);
+        return visitService.getVisits(null, null, from, to, specialization, available, null, page, size);
     }
 
     @Operation(summary = "Get doctors", description = "Returns a paginated list of doctors, optionally filtered by specialization")
@@ -81,20 +82,5 @@ public class PatientController {
             @Parameter(description = "Page number (0-based)") @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Page size") @RequestParam(defaultValue = "20") int size) {
         return doctorService.getDoctors(specialization, page, size);
-    }
-
-    @Operation(summary = "Get visits in a time range",
-            description = "Returns all visits (taken and available) within a given time range for a given doctor specialization")
-    @GetMapping("/patients/visits")
-    public PagedResult<VisitInfo> getVisitsInRange(
-            @Parameter(description = "Start of the time range (inclusive)")
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime from,
-            @Parameter(description = "End of the time range (exclusive)")
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime to,
-            @Parameter(description = "Doctor specialization to filter by")
-            @RequestParam String specialization,
-            @Parameter(description = "Page number (0-based)") @RequestParam(defaultValue = "0") int page,
-            @Parameter(description = "Page size") @RequestParam(defaultValue = "20") int size) {
-        return visitService.getVisitsInRange(from, to, specialization, page, size);
     }
 }

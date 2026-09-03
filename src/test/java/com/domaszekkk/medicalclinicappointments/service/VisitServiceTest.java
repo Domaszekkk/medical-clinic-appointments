@@ -7,6 +7,7 @@ import com.domaszekkk.medicalclinicappointments.dto.external.VisitScope;
 import com.domaszekkk.medicalclinicappointments.dto.internal.PagedResult;
 import com.domaszekkk.medicalclinicappointments.dto.internal.VisitInfo;
 import com.domaszekkk.medicalclinicappointments.exception.DoctorNotFoundException;
+import com.domaszekkk.medicalclinicappointments.exception.PatientNotFoundException;
 import com.domaszekkk.medicalclinicappointments.exception.VisitConflictException;
 import com.domaszekkk.medicalclinicappointments.exception.VisitNotFoundException;
 import com.domaszekkk.medicalclinicappointments.mapper.VisitMapper;
@@ -20,14 +21,8 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertAll;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 class VisitServiceTest {
     private VisitClient visitClient;
@@ -79,16 +74,16 @@ class VisitServiceTest {
     }
 
     @Test
-    void getPatientVisits_DataCorrect_ReturnsMappedPagedResult() {
+    void getVisits_FilterByPatientId_ReturnsMappedPagedResult() {
         // given
         PageResponse<VisitDto> clientResponse = new PageResponse<>(List.of(buildVisitDto()), 0, 20, 1, 1);
-        when(visitClient.getPatientVisits(20L, 0, 20)).thenReturn(clientResponse);
+        when(visitClient.getVisits(20L, null, null, null, null, null, null, 0, 20)).thenReturn(clientResponse);
 
         PagedResult<VisitInfo> mappedResult = new PagedResult<>(List.of(buildVisitInfo()), 0, 20, 1, 1);
         when(visitMapper.toPagedResult(clientResponse)).thenReturn(mappedResult);
 
         // when
-        PagedResult<VisitInfo> result = visitService.getPatientVisits(20L, 0, 20);
+        PagedResult<VisitInfo> result = visitService.getVisits(20L, null, null, null, null, null, null, 0, 20);
 
         // then
         assertAll(
@@ -100,7 +95,94 @@ class VisitServiceTest {
                 () -> assertEquals(1, result.getTotalPages())
         );
         assertVisitInfoFieldsMatch(result.getContent().get(0));
-        verify(visitClient).getPatientVisits(20L, 0, 20);
+        verify(visitClient).getVisits(20L, null, null, null, null, null, null, 0, 20);
+    }
+
+    @Test
+    void getVisits_FeignNotFoundWithPatientId_ThrowsPatientNotFoundException() {
+        // given
+        when(visitClient.getVisits(20L, null, null, null, null, null, null, 0, 20))
+                .thenThrow(notFoundException());
+
+        // when
+        PatientNotFoundException exception = assertThrows(
+                PatientNotFoundException.class,
+                () -> visitService.getVisits(20L, null, null, null, null, null, null, 0, 20));
+
+        // then
+        assertEquals("Patient with id 20 not found", exception.getMessage());
+    }
+
+    @Test
+    void getVisits_FilterByDoctorIdAndAvailable_ReturnsMappedPagedResult() {
+        // given
+        PageResponse<VisitDto> clientResponse = new PageResponse<>(List.of(buildVisitDto()), 0, 20, 1, 1);
+        when(visitClient.getVisits(null, 10L, null, null, null, true, null, 0, 20)).thenReturn(clientResponse);
+
+        PagedResult<VisitInfo> mappedResult = new PagedResult<>(List.of(buildVisitInfo()), 0, 20, 1, 1);
+        when(visitMapper.toPagedResult(clientResponse)).thenReturn(mappedResult);
+
+        // when
+        PagedResult<VisitInfo> result = visitService.getVisits(null, 10L, null, null, null, true, null, 0, 20);
+
+        // then
+        assertSame(mappedResult, result);
+        assertVisitInfoFieldsMatch(result.getContent().get(0));
+        verify(visitClient).getVisits(null, 10L, null, null, null, true, null, 0, 20);
+    }
+
+    @Test
+    void getVisits_FeignNotFoundWithDoctorId_ThrowsDoctorNotFoundException() {
+        // given
+        when(visitClient.getVisits(null, 10L, null, null, null, null, null, 0, 20))
+                .thenThrow(notFoundException());
+
+        // when
+        DoctorNotFoundException exception = assertThrows(
+                DoctorNotFoundException.class,
+                () -> visitService.getVisits(null, 10L, null, null, null, null, null, 0, 20));
+
+        // then
+        assertEquals("Doctor with id 10 not found", exception.getMessage());
+    }
+
+    @Test
+    void getVisits_FilterByDateRangeAndSpecialization_ReturnsMappedPagedResult() {
+        // given
+        LocalDateTime from = LocalDateTime.of(2026, 9, 1, 0, 0);
+        LocalDateTime to = LocalDateTime.of(2026, 9, 2, 0, 0);
+        PageResponse<VisitDto> clientResponse = new PageResponse<>(List.of(buildVisitDto()), 0, 20, 1, 1);
+        when(visitClient.getVisits(null, null, from, to, "cardiology", null, null, 0, 20)).thenReturn(clientResponse);
+
+        PagedResult<VisitInfo> mappedResult = new PagedResult<>(List.of(buildVisitInfo()), 0, 20, 1, 1);
+        when(visitMapper.toPagedResult(clientResponse)).thenReturn(mappedResult);
+
+        // when
+        PagedResult<VisitInfo> result = visitService.getVisits(null, null, from, to, "cardiology", null, null, 0, 20);
+
+        // then
+        assertSame(mappedResult, result);
+        assertVisitInfoFieldsMatch(result.getContent().get(0));
+        verify(visitClient).getVisits(null, null, from, to, "cardiology", null, null, 0, 20);
+    }
+
+    @Test
+    void getVisits_FilterByDoctorIdAndScope_ReturnsMappedPagedResult() {
+        // given
+        PageResponse<VisitDto> clientResponse = new PageResponse<>(List.of(buildVisitDto()), 0, 20, 1, 1);
+        when(visitClient.getVisits(null, 10L, null, null, null, null, VisitScope.UPCOMING, 0, 20))
+                .thenReturn(clientResponse);
+
+        PagedResult<VisitInfo> mappedResult = new PagedResult<>(List.of(buildVisitInfo()), 0, 20, 1, 1);
+        when(visitMapper.toPagedResult(clientResponse)).thenReturn(mappedResult);
+
+        // when
+        PagedResult<VisitInfo> result = visitService.getVisits(null, 10L, null, null, null, null, VisitScope.UPCOMING, 0, 20);
+
+        // then
+        assertSame(mappedResult, result);
+        assertVisitInfoFieldsMatch(result.getContent().get(0));
+        verify(visitClient).getVisits(null, 10L, null, null, null, null, VisitScope.UPCOMING, 0, 20);
     }
 
     @Test
@@ -148,145 +230,24 @@ class VisitServiceTest {
     }
 
     @Test
-    void getDoctorAvailableVisits_DataCorrect_ReturnsMappedPagedResult() {
-        // given
-        PageResponse<VisitDto> clientResponse = new PageResponse<>(List.of(buildVisitDto()), 0, 20, 1, 1);
-        when(visitClient.getDoctorAvailableVisits(10L, 0, 20)).thenReturn(clientResponse);
-
-        PagedResult<VisitInfo> mappedResult = new PagedResult<>(List.of(buildVisitInfo()), 0, 20, 1, 1);
-        when(visitMapper.toPagedResult(clientResponse)).thenReturn(mappedResult);
-
-        // when
-        PagedResult<VisitInfo> result = visitService.getDoctorAvailableVisits(10L, 0, 20);
-
-        // then
-        assertSame(mappedResult, result);
-        assertVisitInfoFieldsMatch(result.getContent().get(0));
-        verify(visitClient).getDoctorAvailableVisits(10L, 0, 20);
-    }
-
-    @Test
-    void getDoctorAvailableVisits_FeignNotFound_ThrowsDoctorNotFoundException() {
-        // given
-        when(visitClient.getDoctorAvailableVisits(10L, 0, 20)).thenThrow(notFoundException());
-
-        // when
-        DoctorNotFoundException exception = assertThrows(
-                DoctorNotFoundException.class, () -> visitService.getDoctorAvailableVisits(10L, 0, 20));
-
-        // then
-        assertEquals("Doctor with id 10 not found", exception.getMessage());
-    }
-
-    @Test
-    void getAvailableVisits_DataCorrect_ReturnsMappedPagedResult() {
-        // given
-        PageResponse<VisitDto> clientResponse = new PageResponse<>(List.of(buildVisitDto()), 0, 20, 1, 1);
-        when(visitClient.getAvailableVisits(0, 20)).thenReturn(clientResponse);
-
-        PagedResult<VisitInfo> mappedResult = new PagedResult<>(List.of(buildVisitInfo()), 0, 20, 1, 1);
-        when(visitMapper.toPagedResult(clientResponse)).thenReturn(mappedResult);
-
-        // when
-        PagedResult<VisitInfo> result = visitService.getAvailableVisits(0, 20);
-
-        // then
-        assertSame(mappedResult, result);
-        assertVisitInfoFieldsMatch(result.getContent().get(0));
-        verify(visitClient).getAvailableVisits(0, 20);
-    }
-
-    @Test
-    void getAvailableVisitsInRange_DataCorrect_ReturnsMappedPagedResult() {
-        // given
-        LocalDateTime from = LocalDateTime.of(2026, 9, 1, 0, 0);
-        LocalDateTime to = LocalDateTime.of(2026, 9, 2, 0, 0);
-        PageResponse<VisitDto> clientResponse = new PageResponse<>(List.of(buildVisitDto()), 0, 20, 1, 1);
-        when(visitClient.getAvailableVisitsInRange(from, to, "cardiology", 0, 20)).thenReturn(clientResponse);
-
-        PagedResult<VisitInfo> mappedResult = new PagedResult<>(List.of(buildVisitInfo()), 0, 20, 1, 1);
-        when(visitMapper.toPagedResult(clientResponse)).thenReturn(mappedResult);
-
-        // when
-        PagedResult<VisitInfo> result = visitService.getAvailableVisitsInRange(from, to, "cardiology", 0, 20);
-
-        // then
-        assertSame(mappedResult, result);
-        assertVisitInfoFieldsMatch(result.getContent().get(0));
-        verify(visitClient).getAvailableVisitsInRange(from, to, "cardiology", 0, 20);
-    }
-
-    @Test
-    void getDoctorVisits_DataCorrect_ReturnsMappedPagedResult() {
-        // given
-        PageResponse<VisitDto> clientResponse = new PageResponse<>(List.of(buildVisitDto()), 0, 20, 1, 1);
-        when(visitClient.getDoctorVisits(10L, VisitScope.UPCOMING, 0, 20)).thenReturn(clientResponse);
-
-        PagedResult<VisitInfo> mappedResult = new PagedResult<>(List.of(buildVisitInfo()), 0, 20, 1, 1);
-        when(visitMapper.toPagedResult(clientResponse)).thenReturn(mappedResult);
-
-        // when
-        PagedResult<VisitInfo> result = visitService.getDoctorVisits(10L, VisitScope.UPCOMING, 0, 20);
-
-        // then
-        assertSame(mappedResult, result);
-        assertVisitInfoFieldsMatch(result.getContent().get(0));
-        verify(visitClient).getDoctorVisits(10L, VisitScope.UPCOMING, 0, 20);
-    }
-
-    @Test
-    void getDoctorVisits_FeignNotFound_ThrowsDoctorNotFoundException() {
-        // given
-        when(visitClient.getDoctorVisits(10L, VisitScope.UPCOMING, 0, 20)).thenThrow(notFoundException());
-
-        // when
-        DoctorNotFoundException exception = assertThrows(
-                DoctorNotFoundException.class,
-                () -> visitService.getDoctorVisits(10L, VisitScope.UPCOMING, 0, 20));
-
-        // then
-        assertEquals("Doctor with id 10 not found", exception.getMessage());
-    }
-
-    @Test
     void cancelVisit_DataCorrect_CallsClient() {
         // when
-        visitService.cancelVisit(10L, 1L);
+        visitService.cancelVisit(1L, 10L);
 
         // then
-        verify(visitClient).cancelVisit(10L, 1L);
+        verify(visitClient).cancelVisit(1L, 10L);
     }
 
     @Test
     void cancelVisit_FeignNotFound_ThrowsVisitNotFoundException() {
         // given
-        doThrow(notFoundException()).when(visitClient).cancelVisit(10L, 1L);
+        doThrow(notFoundException()).when(visitClient).cancelVisit(1L, 10L);
 
         // when
         VisitNotFoundException exception = assertThrows(
-                VisitNotFoundException.class, () -> visitService.cancelVisit(10L, 1L));
+                VisitNotFoundException.class, () -> visitService.cancelVisit(1L, 10L));
 
         // then
         assertEquals("Visit with id 1 not found", exception.getMessage());
-    }
-
-    @Test
-    void getVisitsInRange_DataCorrect_ReturnsMappedPagedResult() {
-        // given
-        LocalDateTime from = LocalDateTime.of(2026, 9, 1, 0, 0);
-        LocalDateTime to = LocalDateTime.of(2026, 9, 2, 0, 0);
-        PageResponse<VisitDto> clientResponse = new PageResponse<>(List.of(buildVisitDto()), 0, 20, 1, 1);
-        when(visitClient.getVisitsInRange(from, to, "cardiology", 0, 20)).thenReturn(clientResponse);
-
-        PagedResult<VisitInfo> mappedResult = new PagedResult<>(List.of(buildVisitInfo()), 0, 20, 1, 1);
-        when(visitMapper.toPagedResult(clientResponse)).thenReturn(mappedResult);
-
-        // when
-        PagedResult<VisitInfo> result = visitService.getVisitsInRange(from, to, "cardiology", 0, 20);
-
-        // then
-        assertSame(mappedResult, result);
-        assertVisitInfoFieldsMatch(result.getContent().get(0));
-        verify(visitClient).getVisitsInRange(from, to, "cardiology", 0, 20);
     }
 }

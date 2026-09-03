@@ -95,7 +95,7 @@ class MedicalClinicAppointmentsIntegrationTest {
     @Test
     void getPatientVisits_DataCorrect_ReturnsVisits() throws Exception {
         // given
-        stubFor(WireMock.get(urlPathEqualTo("/patients/20/visits"))
+        stubFor(WireMock.get(urlPathEqualTo("/visits"))
                 .willReturn(okJson(visitsPageJson())));
 
         // when + then
@@ -160,7 +160,7 @@ class MedicalClinicAppointmentsIntegrationTest {
     @Test
     void getDoctorAvailableVisits_DataCorrect_ReturnsVisits() throws Exception {
         // given
-        stubFor(WireMock.get(urlPathEqualTo("/doctors/10/visits/available"))
+        stubFor(WireMock.get(urlPathEqualTo("/visits"))
                 .willReturn(okJson(visitsPageJson())));
 
         // when + then
@@ -173,7 +173,7 @@ class MedicalClinicAppointmentsIntegrationTest {
     @Test
     void getDoctorAvailableVisits_DoctorNotFound_ReturnsNotFound() throws Exception {
         // given
-        stubFor(WireMock.get(urlPathEqualTo("/doctors/10/visits/available"))
+        stubFor(WireMock.get(urlPathEqualTo("/visits"))
                 .willReturn(aResponse().withStatus(404)));
 
         // when + then
@@ -185,7 +185,7 @@ class MedicalClinicAppointmentsIntegrationTest {
     @Test
     void getDoctorVisits_DataCorrect_ReturnsVisits() throws Exception {
         // given
-        stubFor(WireMock.get(urlPathEqualTo("/doctors/10/visits"))
+        stubFor(WireMock.get(urlPathEqualTo("/visits"))
                 .willReturn(okJson(visitsPageJson())));
 
         // when + then
@@ -199,7 +199,7 @@ class MedicalClinicAppointmentsIntegrationTest {
     @Test
     void cancelVisit_DataCorrect_Returns204() throws Exception {
         // given
-        stubFor(WireMock.delete(urlPathEqualTo("/doctors/10/visits/1"))
+        stubFor(WireMock.delete(urlPathEqualTo("/visits/1"))
                 .willReturn(aResponse().withStatus(204)));
 
         // when + then
@@ -210,7 +210,7 @@ class MedicalClinicAppointmentsIntegrationTest {
     @Test
     void cancelVisit_VisitNotFound_ReturnsNotFound() throws Exception {
         // given
-        stubFor(WireMock.delete(urlPathEqualTo("/doctors/10/visits/1"))
+        stubFor(WireMock.delete(urlPathEqualTo("/visits/1"))
                 .willReturn(aResponse().withStatus(404)));
 
         // when + then
@@ -222,7 +222,7 @@ class MedicalClinicAppointmentsIntegrationTest {
     @Test
     void cancelVisit_DataMasterUnavailable_ReturnsServiceUnavailable() throws Exception {
         // given
-        stubFor(WireMock.delete(urlPathEqualTo("/doctors/10/visits/1"))
+        stubFor(WireMock.delete(urlPathEqualTo("/visits/1"))
                 .willReturn(aResponse().withStatus(503)));
 
         // when + then
@@ -249,14 +249,15 @@ class MedicalClinicAppointmentsIntegrationTest {
     @Test
     void getAvailableVisitsInRange_DataCorrect_ReturnsVisits() throws Exception {
         // given
-        stubFor(WireMock.get(urlPathEqualTo("/visits/available/search"))
+        stubFor(WireMock.get(urlPathEqualTo("/visits"))
                 .willReturn(okJson(visitsPageJson())));
 
         // when + then
-        mockMvc.perform(get("/patients/visits/available")
+        mockMvc.perform(get("/patients/visits")
                         .param("from", "2026-09-01T00:00:00")
                         .param("to", "2026-09-02T00:00:00")
-                        .param("specialization", "cardiology"))
+                        .param("specialization", "cardiology")
+                        .param("available", "true"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.length()").value(1));
     }

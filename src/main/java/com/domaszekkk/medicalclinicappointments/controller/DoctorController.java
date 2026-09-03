@@ -30,7 +30,7 @@ public class DoctorController {
             @Parameter(description = "Scope of visits to return") @RequestParam(defaultValue = "ALL") VisitScope scope,
             @Parameter(description = "Page number (0-based)") @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Page size") @RequestParam(defaultValue = "20") int size) {
-        return visitService.getDoctorVisits(doctorId, scope, page, size);
+        return visitService.getVisits(null, doctorId, null, null, null, null, scope, page, size);
     }
 
     @Operation(summary = "Cancel a visit",
@@ -45,6 +45,6 @@ public class DoctorController {
     public void cancelVisit(
             @Parameter(description = "Id of the doctor") @PathVariable Long doctorId,
             @Parameter(description = "Id of the visit to cancel") @PathVariable Long visitId) {
-        visitService.cancelVisit(doctorId, visitId);
+        visitService.cancelVisit(visitId, doctorId);
     }
 }
